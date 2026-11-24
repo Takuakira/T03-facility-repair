@@ -2,8 +2,9 @@
 
 ## 开工版验证
 
-- Java 21 下成功执行 Maven 打包并运行 JAR。`/api/health`、Knife4j 页面及资源、`/v3/api-docs` 均通过本地 HTTP 检查。
-- 在 H2 的 MySQL 兼容模式中，用针对该验证环境调整的 SQL 核对六张表行数、状态日志与版本的一致性、模拟口令的 BCrypt 哈希及两项统计结果。MySQL 8 原始脚本导入和 Docker Compose 三服务启动待实测。
+- Java 21 下成功执行 Maven 打包并运行 JAR。使用项目数据库账号建立 Spring Boot 数据源连接并执行只读查询，随后核对 `/api/health`、Knife4j 和 `/v3/api-docs`。
+- 在独立 MySQL 8.3 空库依次执行原始 `schema.sql`、`seed.sql`，六张表行数核对为 10、10、10、12、11、62。直接执行 SQL 得到平均处理时长 86.67 分钟、返工单数 3。
+- Docker Compose 三服务启动待实测。
 
 ## 业务联调场景
 
