@@ -1,0 +1,11 @@
+**/target/
+/.local/
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+!.env.example
+*.log
+~$*
+Thumbs.db

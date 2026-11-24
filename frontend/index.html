@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>T03 设施报修与派工平台</title>
+    <style>
+        body { max-width: 42rem; margin: 4rem auto; padding: 0 1.25rem; font: 1rem/1.7 system-ui, sans-serif; color: #182b35; background: #f4f7f8; }
+        main { padding: 1.5rem 2rem; background: #fff; border: 1px solid #cddde2; border-radius: 1rem; }
+        h1 { margin: 0 0 1rem; font-size: clamp(1.35rem, 5vw, 2rem); }
+        button { padding: 0.55rem 0.9rem; font: inherit; color: #fff; background: #175b68; border: 0; border-radius: 0.35rem; cursor: pointer; }
+        button:disabled { opacity: 0.65; cursor: wait; }
+    </style>
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <main>
+        <h1>设施报修与派工平台</h1>
+        <button id="check-health" type="button">检查后端连接</button>
+        <p id="health-status" role="status">等待检查</p>
+    </main>
+</body>
+</html>
