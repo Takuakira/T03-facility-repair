@@ -9,7 +9,7 @@
 | 功能、角色、七状态流程与统计口径 | [需求说明](docs/requirements.md) |
 | 三服务、代码分层、权限和事务边界 | [系统架构](docs/architecture.md) |
 | 六张表、ER 图、索引与种子数据 | [数据库设计](docs/database-design.md) |
-| 28 个拟建接口及联调约定 | [接口清单](docs/api-doc/README.md) |
+| 27 个规划业务接口、健康检查与计数方式 | [接口清单](docs/api-doc/README.md) |
 | 三人分工、依赖、集成顺序与贡献登记 | [贡献与分工](docs/contribution-table.md) |
 | 演示场景、验证证据与最终提交物 | [流程验证](docs/business-flow-record.md) · [交付清单](docs/submission-checklist.md) |
 

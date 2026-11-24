@@ -1,6 +1,23 @@
 # T03 接口清单
 
-共规划 28 个接口。当前开工版实现第 1 项。联调后在此目录存放从 `/v3/api-docs` 导出的 OpenAPI 文件及所需的 Knife4j 截图。
+课程 4.4 要求至少 25 个 RESTful 接口，覆盖登录、基础数据管理、工单创建和查询、状态流转、异常处理与统计。T03 按现有业务规划 **27 个业务接口**，另有 1 个健康接口。当前仓库骨架已实现健康接口，业务接口按下表分工开发。
+
+## 接口计数
+
+| 业务范围 | 编号 | 数量 |
+| --- | --- | ---: |
+| 注册、登录、当前账号和派工候选人 | #2–5 | 4 |
+| 设施及分类的列表、详情、新增、编辑和启停 | #6–15 | 10 |
+| 工单创建、列表、详情、状态日志和维修记录 | #16–20 | 5 |
+| 派工、开工、完工、验收通过、退回、关单 | #21–26 | 6 |
+| 处理指标与状态分布 | #27–28 | 2 |
+| **业务接口合计** | **#2–28** | **27** |
+
+按 HTTP 方法与路径的组合计数。同一路径的 GET 和 POST 分别对应查询与创建。列表的筛选条件、角色差异、分页及响应码共用该接口，首次开工和返工开工也共用 #22。
+
+第 26 项是派工员在验收通过后关闭工单的入口。第 27 项按关闭时间和返工事件时间计算平均处理时长和返工单数，第 28 项按创建时间筛选工单并展示当前状态分布。这三项各自对应既定的流程或统计需求。
+
+## 方法路径与负责人
 
 `R` 为报修人，`D` 为派工员，`T` 为维修员。对工单的可见范围统一按原报修人、当前维修员、派工员全量三种规则处理。
 
@@ -10,32 +27,36 @@
 | 2 | `POST /api/auth/register` | 公开 | username、password、displayName，返回账户视图 | A |
 | 3 | `POST /api/auth/login` | 公开 | username、password，返回 token、expiresAt、账户视图 | A |
 | 4 | `GET /api/auth/me` | R/D/T | 当前账户视图 | A |
-| 5 | `GET /api/users/technicians` | D | 启用的维修员选择列表 | A |
-| 6 | `GET /api/facility-categories` | R/D/T | 分类分页，按 keyword、enabled 过滤 | C |
-| 7 | `GET /api/facility-categories/{id}` | R/D/T | 分类详情 | C |
-| 8 | `POST /api/facility-categories` | D | code、name，默认启用 | C |
-| 9 | `PUT /api/facility-categories/{id}` | D | 修改 code、name | C |
-| 10 | `PATCH /api/facility-categories/{id}/enabled` | D | enabled | C |
+| 5 | `GET /api/users/technicians` | D | 启用的维修员选择列表 | B |
+| 6 | `GET /api/facility-categories` | R/D/T | 分类分页，按 keyword、enabled 过滤 | A |
+| 7 | `GET /api/facility-categories/{id}` | R/D/T | 分类详情 | A |
+| 8 | `POST /api/facility-categories` | D | code、name，默认启用 | A |
+| 9 | `PUT /api/facility-categories/{id}` | D | 修改 code、name | A |
+| 10 | `PATCH /api/facility-categories/{id}/enabled` | D | enabled | A |
 | 11 | `GET /api/facilities` | R/D/T | 设施分页，按 categoryId、keyword、enabled 过滤 | C |
 | 12 | `GET /api/facilities/{id}` | R/D/T | 设施详情 | C |
 | 13 | `POST /api/facilities` | D | categoryId、code、name、location，默认启用 | C |
 | 14 | `PUT /api/facilities/{id}` | D | 修改 categoryId、code、name、location | C |
 | 15 | `PATCH /api/facilities/{id}/enabled` | D | enabled | C |
-| 16 | `POST /api/work-orders` | R | requestId、facilityId、title、description，返回新单详情 | A、B |
-| 17 | `GET /api/work-orders` | R/D/T | 按 status、facilityId、keyword、from、to 分页查询 | B、C |
-| 18 | `GET /api/work-orders/{id}` | R/D/T | 联表详情，含状态、轮次和版本 | B、C |
+| 16 | `POST /api/work-orders` | R | requestId、facilityId、title、description，返回新单详情 | A |
+| 17 | `GET /api/work-orders` | R/D/T | 按 status、facilityId、keyword、from、to 分页查询 | C |
+| 18 | `GET /api/work-orders/{id}` | R/D/T | 联表详情，含状态、轮次和版本 | C |
 | 19 | `GET /api/work-orders/{id}/status-logs` | R/D/T | 状态日志，按变更时间及 ID 升序 | B |
 | 20 | `GET /api/work-orders/{id}/repair-records` | R/D/T | 维修记录，按轮次升序 | B |
 | 21 | `POST /api/work-orders/{id}/assign` | D | version、technicianId、可选 note | B |
 | 22 | `POST /api/work-orders/{id}/start` | T | version、可选 note，首次开工或返工开工 | B |
 | 23 | `POST /api/work-orders/{id}/finish` | T | version、summary、可选 note | B |
-| 24 | `POST /api/work-orders/{id}/accept` | R | version、可选 note | A、B |
-| 25 | `POST /api/work-orders/{id}/reject` | R | version、必填 reason | A、B |
+| 24 | `POST /api/work-orders/{id}/accept` | R | version、可选 note | A |
+| 25 | `POST /api/work-orders/{id}/reject` | R | version、必填 reason | A |
 | 26 | `POST /api/work-orders/{id}/close` | D | version、可选 note | B |
 | 27 | `GET /api/statistics/summary` | D | from、to，返回 averageHandlingMinutes、reworkedOrders | C |
 | 28 | `GET /api/statistics/status-distribution` | D | from、to，返回每个状态的数量 | C |
 
-成员 B 负责工单模块集成，成员 A 实现提交、验收与返工分支服务，成员 C 实现工单列表和详情联表 Mapper。类级边界见[分工表](../contribution-table.md)。
+负责人指接口入口和该接口用例的开发责任。A 负责 11 个业务接口及健康检查，B 负责 7 个业务接口，C 负责 9 个业务接口。A 的工单创建、验收和退回入口调用 B 的统一写入服务。B 负责派工候选人查询和指派校验，两者共用维修员可派条件。C 的工单列表与详情复用 B 定义的数据范围，并实现对应的查询 SQL。类级边界见[分工表](../contribution-table.md)。
+
+## 提交验收
+
+A 从 `/v3/api-docs` 导出 OpenAPI，按方法和路径与上表逐项核对。27 项业务接口是团队开发目标，25 项是课程下限。健康接口单独验收，Knife4j 和 OpenAPI 入口用于查阅文档。B、C 复核各自接口的角色和响应，A 汇总 Apifox 或 Postman 的执行结果，核对业务分类和关键场景是否覆盖。
 
 ## 联调约定
 
@@ -43,7 +64,7 @@
 - 成功响应采用 `{code, message, data}`，`code` 为 `OK`。创建返回 HTTP 201，其他成功请求返回 200。流转动作成功返回更新后的 `id`、`status`、`version`、`repairRound`。
 - 分页参数为 `page`、`size`，默认 1 和 20，每页至多 100。分页数据使用 `records`、`total`、`page`、`size`。
 - 时间输入使用带时区的 ISO 8601 字符串。范围是左闭右开。查询过滤可单独指定起点或终点，统计接口要求两者都提供。
-- ID、版本、页码和请求字段由 DTO 校验。工单标题、说明、维修内容、备注或退回原因的长度与 SQL 字段对齐。
+- 各入口负责人在 DTO 和参数约束中校验 ID、版本、页码和请求字段。工单标题、说明、维修内容、备注或退回原因的长度与 SQL 字段对齐。A 维护全局异常处理与统一错误响应。
 - 业务异常响应的 `data` 为 `null`，敏感字段和内部堆栈不进入响应。
 
 | HTTP | 业务码 | 场景 |

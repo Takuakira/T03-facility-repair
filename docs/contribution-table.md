@@ -1,35 +1,52 @@
 # T03 三人分工与贡献表
 
-开工时用 A、B、C 代称，确认组员后填写姓名和 GitHub 用户名。表中列出拟负责的类。每人将自己的核心改动提交到团队仓库，联调后根据 Git 记录填写实际类、PR 和提交数。
+C 已由项目发起人认领，A 和 B 由另外两位组员确认。现有开工基线包含六张表、模拟数据、已验证的 MySQL 空库导入、健康接口和前端联通页。三位成员各自提交后端核心实现，并在答辩时说明实现与测试证据。
 
-| 成员 | 后端责任 | 主要类与交付物 | 验收证据 |
+## 开发分工
+
+| 成员 | 独立负责的接口 | 后端实现与主要类 | 验收重点 |
 | --- | --- | --- | --- |
-| A | 注册、登录、JWT、BCrypt、角色权限，全局错误响应，报修提交和报修人验收服务 | `AuthController`、`UserController`、`AuthService`、`UserMapper`、`JwtService`、`JwtInterceptor`、`CurrentUser`、`GlobalExceptionHandler`、`ReporterWorkOrderService` | 登录与令牌校验，重复创建冲突，伪造角色与跨用户访问拒绝，验收退回 |
-| B | 工单控制器和业务集成，派工、开工、完工、关单，共享状态检查、权限范围和事务 | `WorkOrderController`、`WorkOrderService`、`WorkOrderAccessService`、`WorkOrderTransitionService`、`WorkOrderMapper`、`RepairRecordMapper`、`WorkOrderStatusLogMapper` | 正常闭环、返工循环、事务回滚、并发派工和非法流转 |
-| C | 分类与设施管理、多表查询、工单分页 Mapper、统计、数据库脚本和集成配置 | `FacilityCategoryController`、`FacilityController`、`StatisticsController` 及各自的 Service 和 Mapper、`WorkOrderQueryMapper` 与 XML、数据库脚本与 Compose | 主数据启停，带权限和筛选的联表查询，统计结果与库表核对，空库初始化 |
+| A | #2–4、#6–10、#16、#24–25，共 11 个业务接口，另有 #1 健康检查 | 负责注册登录、角色鉴权、全局异常和设施分类。维护 `AuthController`、`UserMapper`、`HealthController`、`JwtInterceptor`、`CurrentUser`、`GlobalExceptionHandler`、`FacilityCategoryController` 及对应 Service 和 Mapper。通过 `ReporterWorkOrderController` 接入报修和验收，调用 B 的写入服务 | JWT、BCrypt、换 ID 越权、分类权限与启停、重复创建 |
+| B | #5、#19–23、#26，共 7 个业务接口 | 维护 `DispatchTechnicianController`、`WorkOrderTransitionController`、`WorkOrderHistoryController`、`WorkOrderTransitionService`、`WorkOrderAccessService` 及工单、维修记录和日志 Mapper。统一负责可派维修员、工单写入、状态检查、日志、事务及并发冲突处理 | 可派维修员筛选、返工后二次验收、并发派工、完工回滚 |
+| C（已认领） | #11–15、#17–18、#27–28，共 9 个业务接口 | 维护设施和统计的 Controller、Service 与 Mapper。实现 `WorkOrderQueryController`、`WorkOrderQueryService`、`WorkOrderQueryMapper` 与 XML，维护已验证的 SQL 基线、README 和前端服务联通 | 设施启停、按身份限定的联表分页和详情、统计口径与三服务联启 |
 
-### 协作边界
+接口编号、方法、路径和角色以[接口清单](api-doc/README.md)为准。三人各自交付 Controller 与业务代码。设施分类按完整模块交给 A，可派维修员查询归入 B 的派工模块。B 同时交付 A 和 B 共用的工单写入服务。
 
-- A 交付登录身份和权限入口，B 用该身份做工单归属判断，C 在联表 SQL 中实施由 B 给出的数据范围。Controller 与客户端均使用相同的错误码。
-- B 统一维护工单控制器和状态写入服务。A 在自己的服务负责提交工单，验收动作委托 B 的事务服务执行状态变更。A 与 B 共用状态日志写入约定，避免同一文件在两个分支上同时改动。
-- C 提供工单分页和详情的 Mapper、设施可报修校验、统计 SQL。B 保持工单写入 Mapper 的责任。数据字段、角色、状态和 REST 路径需要变动时，相关成员同步更新接口表及 SQL。
-- 三人分别准备自己负责模块的接口测试和报告证据。报告按后端模块分写，示例数据和演示脚本一起复跑。
+## 开工约定
 
-### 集成顺序
+- **A 先交付认证与分类契约。** 约定 `CurrentUser`、JWT 拦截白名单、`Result` 与错误码。A 对报修和验收入口执行参数校验与角色检查，将认证身份传给 B。A 维护分类状态，使用数据库已有的分类字段与 C 对接设施管理。
+- **B 统一处理派工和工单写入。** B 复用 A 的 `UserMapper`，为候选人列表和指派校验共用启用维修员规则。A 的创建、验收通过和退回调用 `WorkOrderTransitionService`。B 负责建单与首条日志，以及各流转的归属、状态、版本、条件更新和业务记录。B 将已知的唯一键和更新冲突转换为业务异常，A 的全局处理器生成 HTTP 响应。
+- **C 负责设施、联表查询与统计。** 工单列表和详情在 Mapper SQL 中应用 B 提供的数据范围，分页计数与列表共用范围条件。B 在历史和写入接口复用同一范围规则。C 的设施查询与可报修校验同时检查设施及所属分类的状态，建单服务使用该校验。
+- **三人共同维护测试样本。** A 提供模拟账号、分类和越权用例，B 提供派工、返工与并发所需的工单和记录，C 提供设施、查询与统计样本。可变测试数据放独立测试环境。若需更新 `seed.sql`，由 C 汇总并重新核对六表行数、外键、日志轮次与统计基线。
+- **C 负责前端服务。** 维护现有静态联通页、Nginx 的 `/api/` 代理和 Compose 配置，完成三服务联启验证。答辩业务演示可使用 Apifox，三人各自负责后端实现与证据。
 
-| 节点 | A | B | C | 合并条件 |
+## 集成顺序
+
+| 阶段 | A | B | C | 验收条件 |
 | --- | --- | --- | --- | --- |
-| 1 约定冻结 | 确认认证上下文与错误码 | 确认状态、版本和归属规则 | 核对表字段与统计口径 | 接口契约与 SQL 对齐，空库可初始化 |
-| 2 并行实现 | 认证、报修创建和验收入口 | 工单状态、日志、事务与并发 | 主数据、联表查询与统计 | 各模块能打包，核心权限、状态或查询可验证 |
-| 3 集成演示 | 测登录、角色和越权 | 串联报修、派工、维修、返工与关闭 | 核对统计、补齐查询证据和部署 | 导出接口文档与测试集合，三人复跑演示 |
-| 4 冻结提交 | 核对认证说明和个人证据 | 核对业务流程记录和答辩路径 | 核对 SQL、部署、报告和材料 | 完成互审、登记实际提交数，给最终版本打 Git tag |
+| 约定接口 | 提供登录身份、错误响应和分类字段约定 | 提供数据范围及共享写入服务签名 | 提供设施校验契约、联表 VO 和固定统计样本 | 接口、身份和字段约定与 SQL 对齐 |
+| 并行实现 | 登录权限、分类、报修与验收入口 | 可派维修员、统一写入、动作与历史接口 | 设施、工单只读、统计与前端联通 | 各自接口可跑，请求、响应和角色核对通过 |
+| 业务联调 | 验证权限和分类，汇总接口文档与测试集合 | 复跑正常闭环、返工、并发和回滚，汇总流程记录 | 与 A 复验分类停用，核对联表、统计、空库导入和三服务 | 按[验证记录](business-flow-record.md)保留实际结果 |
+| 冻结交付 | 汇总接口材料、AI 记录与 PPT | 汇总需求、流程记录与演示视频 | 汇总数据库文档、部署、报告与贡献表，打最终 tag | 三人审核并确认最终提交和答辩材料 |
 
-### Git 协作与贡献登记
+每项交付物及其验收条件见[课程交付清单](submission-checklist.md)。三人分别提供自己的测试结果、代码说明、截图和 AI 使用情况。
 
-经组内核查后建立 GitHub 仓库。三位成员分别从 `main` 创建功能分支，例如 `feature/auth-reporter`、`feature/work-order-flow`、`feature/facility-statistics`，通过 PR 互审并合并，保留各自的提交记录。完成后按实际 Git 记录登记贡献。答辩准备时，每人应能指认自己实现的类、接口、SQL、约束和失败路径。
+## 个人答辩准备
+
+课程方案中的接口门槛针对小组项目。个人答辩包含笔答 30 分、口头追问 10 分和个人贡献 10 分。每人从自己提交的实现中准备一个主讲案例和一个追问案例，能定位到类、接口、SQL 或表，并用实际测试结果说明设计原因。
+
+| 成员 | 约三分钟口头追问的主讲案例 | 追问时可展开 |
+| --- | --- | --- |
+| A | 用 `JwtInterceptor`、认证身份和越权用例说明 Token 校验、角色限制、换工单 ID 时的拒绝 | BCrypt、全局错误响应、分类停用与访问权限 |
+| B | 用 `WorkOrderTransitionService` 和派工条件更新 SQL 解释同版本双派工为何只成功一次，核对版本与日志 | 完工写入失败后的回滚、返工轮次、可派维修员校验 |
+| C | 用 `GET /api/work-orders` 和 `WorkOrderQueryMapper.xml` 说明角色范围怎样同时限制列表和总数，以及联表如何避免 N+1 | 用固定数据核对平均处理时长 86.67 分钟、返工单数 3，说明两个指标的日期口径 |
+
+## Git 协作与贡献登记
+
+从 `main` 建功能分支。A 用 `feature/auth-reporter`，B 用 `feature/work-order-flow`，C 用 `feature/facility-statistics`。通过 PR 互审并保留成员各自的提交。实际贡献以最终版本的 Git 记录和对应代码为准。
 
 | 成员 | 姓名 / GitHub 用户名 | 实际负责模块与类 | PR 或提交 SHA | 实际提交数 |
 | --- | --- | --- | --- | --- |
-| A | 待填 | 待实现 | 待填 | 待统计 |
-| B | 待填 | 待实现 | 待填 | 待统计 |
-| C | 待填 | 待实现 | 待填 | 待统计 |
+| A | 待认领 | 待实现 | 待登记 | 待统计 |
+| B | 待认领 | 待实现 | 待登记 | 待统计 |
+| C | 已认领 | 待实现 | 待登记 | 待统计 |
