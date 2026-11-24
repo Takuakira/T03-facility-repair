@@ -40,6 +40,12 @@ T03-facility-repair/
 └── .env.example             Docker Compose 环境变量示例
 ```
 
+## 选择启动方式
+
+可各自在电脑上运行一套开发环境。仓库里的 `schema.sql` 和 `seed.sql` 提供相同的表结构和初始数据，各自运行后产生的数据保存在自己的数据库中。用 Navicat 查看数据时，连接该电脑正在运行的 MySQL。
+
+日常开发可采用下文的本机 MySQL 和 IntelliJ IDEA。需要联启前端、后端和数据库时，可以选择 Docker Compose。
+
 ## Docker Compose 启动
 
 在项目根目录复制配置，编辑 `.env`，为两个数据库账号分别填写本机开发密码，并生成 JWT 签名密钥。
@@ -55,21 +61,36 @@ docker compose ps
 - 后端健康接口访问 `http://localhost:8080/api/health`。
 - Knife4j 访问 `http://localhost:8080/doc.html`，原始 OpenAPI JSON 位于 `/v3/api-docs`。
 - MySQL 在数据卷首次初始化时依次执行 `schema.sql` 与 `seed.sql`。已有数据卷需另行执行所需的数据库变更。
+- 当前 Compose 配置让后端通过容器网络访问 MySQL。从本机 Navicat 直连容器时，需要为数据库服务额外配置本机端口映射，例如将容器的 `3306` 映射到空闲的 `127.0.0.1:3308`，然后使用 `.env` 中的数据库账号连接。
 
 ## 本地打包与启动
 
-准备 Java 21、Maven 和本地 MySQL 8。用数据库客户端建空库 `facility_repair`，先导入 `database/schema.sql`，再导入 `database/seed.sql`。用户名对应的数据库账号需要已经创建并获得该库的权限。
+### 首次配置
 
-在项目根目录执行以下命令。环境变量设置在当前 PowerShell 会话，`.env` 由 Compose 读取，本地 Maven 和 Java 使用进程环境变量。
+1. 准备 Java 21、Maven 和本地 MySQL 8。
+2. 在 Navicat 或其他数据库客户端建立 MySQL 连接，填写本机地址、实际端口和数据库账号。用有权限的账号建空库 `facility_repair`，先导入 `database/schema.sql`，再导入 `database/seed.sql`。
+3. 建立后端开发账号并授予项目库权限。在 IDEA 导入 `backend/pom.xml`，将 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`JWT_SECRET` 配置到 `FacilityRepairApplication` 的本地运行配置。生成一次 JWT 密钥并保存在本地配置。
+
+项目库初始化完成后，平时启动服务会继续使用已有数据。新增或修改表结构时，按团队约定执行对应的数据库变更。
+
+### 日常开发
+
+MySQL 运行时可直接在 Navicat 查看表和数据。需要调试接口时，在 IDEA 中用已有配置运行或调试 `FacilityRepairApplication`。后端仍在运行时可继续请求接口；修改 Java 代码后按需在 IDEA 中重新运行。编辑代码或文档时可按需要启动服务。
+
+### 从命令行验证交付包
+
+需要验证打包产物时，在项目根目录执行以下命令。将示例端口和账号换成实际值。环境变量设置在当前 PowerShell 会话，Compose 的 `.env` 由 Compose 读取。
 
 ```powershell
 $env:DB_URL = 'jdbc:mysql://127.0.0.1:3306/facility_repair?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true'
 $env:DB_USER = 'repair_app'
 $env:DB_PASSWORD = Read-Host '输入本机数据库密码' -MaskInput
-$env:JWT_SECRET = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:JWT_SECRET = Read-Host '输入已保存的本地 JWT 密钥' -MaskInput
 mvn -f backend/pom.xml package
 java -jar backend/target/facility-repair.jar
 ```
+
+首次生成 JWT 密钥时使用 `[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`，并将结果仅保存在本地。
 
 | 环境变量 | 用途 |
 | --- | --- |
