@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.course.facilityrepair.mapper.StatisticsMapper">
+    <select id="selectSummary" resultType="edu.course.facilityrepair.vo.StatisticsSummaryVO">
+        SELECT (
+            SELECT ROUND(AVG(TIMESTAMPDIFF(MICROSECOND, created_at, closed_at)) / 60000000, 2)
+            FROM work_order
+            WHERE status = 'CLOSED' AND closed_at &gt;= #{from} AND closed_at &lt; #{to}
+        ) AS average_handling_minutes, (
+            SELECT COUNT(DISTINCT work_order_id)
+            FROM work_order_status_log
+            WHERE to_status = 'REWORK_REQUIRED' AND changed_at &gt;= #{from} AND changed_at &lt; #{to}
+        ) AS reworked_orders
+    </select>
+
+    <select id="countByStatus" resultType="edu.course.facilityrepair.vo.StatusCountVO">
+        SELECT status, COUNT(*) AS count
+        FROM work_order
+        WHERE created_at &gt;= #{from} AND created_at &lt; #{to}
+        GROUP BY status
+    </select>
+</mapper>
