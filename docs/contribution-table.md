@@ -1,6 +1,6 @@
 # T03 三人分工与贡献表
 
-C 已由项目发起人认领，A 和 B 由另外两位组员确认。现有开工基线包含六张表、模拟数据、已验证的 MySQL 空库导入、健康接口和前端联通页。三位成员各自提交后端核心实现，并在答辩时说明实现与测试证据。
+现有开工基线包含六张表、模拟数据、已验证的 MySQL 空库导入、健康接口和前端联通页。三位成员各自提交后端核心实现，并在答辩时说明实现与测试证据。
 
 ## 开发分工
 
@@ -8,7 +8,7 @@ C 已由项目发起人认领，A 和 B 由另外两位组员确认。现有开�
 | --- | --- | --- | --- |
 | A | #2–4、#6–10、#16、#24–25，共 11 个业务接口，另有 #1 健康检查 | 负责注册登录、角色鉴权、全局异常和设施分类。维护 `AuthController`、`UserMapper`、`HealthController`、`JwtInterceptor`、`CurrentUser`、`GlobalExceptionHandler`、`FacilityCategoryController` 及对应 Service 和 Mapper。通过 `ReporterWorkOrderController` 接入报修和验收，调用 B 的写入服务 | JWT、BCrypt、换 ID 越权、分类权限与启停、重复创建 |
 | B | #5、#19–23、#26，共 7 个业务接口 | 维护 `DispatchTechnicianController`、`WorkOrderTransitionController`、`WorkOrderHistoryController`、`WorkOrderTransitionService`、`WorkOrderAccessService` 及工单、维修记录和日志 Mapper。统一负责可派维修员、工单写入、状态检查、日志、事务及并发冲突处理 | 可派维修员筛选、返工后二次验收、并发派工、完工回滚 |
-| C（已认领） | #11–15、#17–18、#27–28，共 9 个业务接口 | 维护设施和统计的 Controller、Service 与 Mapper。实现 `WorkOrderQueryController`、`WorkOrderQueryService`、`WorkOrderQueryMapper` 与 XML，维护已验证的 SQL 基线、README 和前端服务联通 | 设施启停、按身份限定的联表分页和详情、统计口径与三服务联启 |
+| C | #11–15、#17–18、#27–28，共 9 个业务接口 | 维护设施和统计的 Controller、Service 与 Mapper。实现 `WorkOrderQueryController`、`WorkOrderQueryService`、`WorkOrderQueryMapper` 与 XML，维护已验证的 SQL 基线、README 和前端服务联通 | 设施启停、按身份限定的联表分页和详情、统计口径与三服务联启 |
 
 接口编号、方法、路径和角色以[接口清单](api-doc/README.md)为准。三人各自交付 Controller 与业务代码。设施分类按完整模块交给 A，可派维修员查询归入 B 的派工模块。B 同时交付 A 和 B 共用的工单写入服务。
 
@@ -47,6 +47,6 @@ C 已由项目发起人认领，A 和 B 由另外两位组员确认。现有开�
 
 | 成员 | 姓名 / GitHub 用户名 | 实际负责模块与类 | PR 或提交 SHA | 实际提交数 |
 | --- | --- | --- | --- | --- |
-| A | 待认领 | 待实现 | 待登记 | 待统计 |
+| A | 已认领 | 待实现 | 待登记 | 待统计 |
 | B | 待认领 | 待实现 | 待登记 | 待统计 |
 | C | 已认领 | 待实现 | 待登记 | 待统计 |
