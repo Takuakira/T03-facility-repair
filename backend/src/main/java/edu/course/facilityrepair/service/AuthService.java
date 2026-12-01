@@ -58,8 +58,7 @@ public class AuthService {
 
         User user = userMapper.selectOne(Wrappers.<User>lambdaQuery()
                 .eq(User::getUsername, dto.username().strip()));
-        if (user == null || !Boolean.TRUE.equals(user.getEnabled())
-                || !passwordEncoder.matches(dto.password(), user.getPasswordHash())) {
+        if (!isEnabled(user) || !passwordEncoder.matches(dto.password(), user.getPasswordHash())) {
             LOG.warn("登录失败");
             throw new BusinessException(ResultCode.UNAUTHORIZED, "账号或密码错误");
         }
@@ -67,6 +66,18 @@ public class AuthService {
         JwtService.IssuedToken token = jwtService.issue(user.getId());
         LOG.info("登录成功，用户 ID={}", user.getId());
         return new LoginVO(token.value(), token.expiresAt(), toUserVO(user));
+    }
+
+    public UserVO currentAccount(long userId) {
+        User user = userMapper.selectById(userId);
+        if (!isEnabled(user)) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED);
+        }
+        return toUserVO(user);
+    }
+
+    private static boolean isEnabled(User user) {
+        return user != null && Boolean.TRUE.equals(user.getEnabled());
     }
 
     private static void validatePasswordLength(String password) {

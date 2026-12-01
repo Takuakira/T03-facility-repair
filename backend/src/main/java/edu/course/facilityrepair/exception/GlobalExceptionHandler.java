@@ -1,5 +1,6 @@
 package edu.course.facilityrepair.exception;
 
+import edu.course.facilityrepair.common.ApiException;
 import edu.course.facilityrepair.common.Result;
 import edu.course.facilityrepair.common.ResultCode;
 import jakarta.validation.ConstraintViolationException;
@@ -23,6 +24,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Result<Void>> handleBusinessException(BusinessException exception) {
         ResultCode code = exception.getCode();
         return ResponseEntity.status(code.getStatus()).body(Result.error(code.name(), exception.getMessage()));
+    }
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<Result<Void>> handleApiException(ApiException exception) {
+        return ResponseEntity.status(exception.status()).body(Result.error(exception.code(), exception.getMessage()));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)

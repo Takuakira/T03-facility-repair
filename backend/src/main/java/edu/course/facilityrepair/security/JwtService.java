@@ -1,5 +1,8 @@
 package edu.course.facilityrepair.security;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.time.Duration;
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Service;
 public class JwtService {
 
     private final SecretKey signingKey;
+    private final JwtParser parser;
     private final Duration lifetime;
 
     public JwtService(
@@ -24,6 +28,7 @@ public class JwtService {
             throw new IllegalArgumentException("JWT 有效期必须大于 0 分钟");
         }
         this.signingKey = Keys.hmacShaKeyFor(Base64.getDecoder().decode(secret));
+        this.parser = Jwts.parser().verifyWith(signingKey).build();
         this.lifetime = Duration.ofMinutes(ttlMinutes);
     }
 
@@ -37,6 +42,19 @@ public class JwtService {
                 .signWith(signingKey)
                 .compact();
         return new IssuedToken(token, expiresAt);
+    }
+
+    public long parseUserId(String token) {
+        Claims claims = parser.parseSignedClaims(token).getPayload();
+        if (claims.getExpiration() == null) {
+            throw new JwtException("令牌缺少过期时间");
+        }
+
+        long userId = Long.parseLong(claims.getSubject());
+        if (userId <= 0) {
+            throw new JwtException("令牌中的用户 ID 无效");
+        }
+        return userId;
     }
 
     public record IssuedToken(String value, Instant expiresAt) {
