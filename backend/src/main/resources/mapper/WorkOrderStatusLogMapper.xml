@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.course.facilityrepair.mapper.WorkOrderStatusLogMapper">
+
+    <select id="selectByOrderId" resultType="edu.course.facilityrepair.vo.StatusLogVO">
+        SELECT l.id,
+               l.from_status,
+               l.to_status,
+               l.operator_id,
+               u.display_name AS operator_name,
+               l.note,
+               l.changed_at
+        FROM work_order_status_log l
+        JOIN sys_user u ON u.id = l.operator_id
+        WHERE l.work_order_id = #{workOrderId}
+        ORDER BY l.changed_at ASC, l.id ASC
+    </select>
+
+</mapper>
