@@ -5,6 +5,7 @@ import edu.course.facilityrepair.mapper.WorkOrderStatusLogMapper;
 import edu.course.facilityrepair.vo.RepairRecordVO;
 import edu.course.facilityrepair.vo.StatusLogVO;
 import org.springframework.stereotype.Service;
+import edu.course.facilityrepair.security.CurrentUser;
 
 import java.util.List;
 
