@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.course.facilityrepair.mapper.RepairRecordMapper">
+
+    <select id="selectByOrderId" resultType="edu.course.facilityrepair.vo.RepairRecordVO">
+        SELECT r.id,
+               r.round_no,
+               r.technician_id,
+               u.display_name AS technician_name,
+               r.summary,
+               r.finished_at
+        FROM repair_record r
+        JOIN sys_user u ON u.id = r.technician_id
+        WHERE r.work_order_id = #{workOrderId}
+        ORDER BY r.round_no ASC, r.id ASC
+    </select>
+
+</mapper>
