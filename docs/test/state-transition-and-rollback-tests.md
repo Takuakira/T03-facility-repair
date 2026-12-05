@@ -2,16 +2,16 @@
 
 B 模块（工单流转）的集成测试整理稿，源码位于 `backend/src/test/java/edu/course/facilityrepair/`。覆盖状态机全部合法流转、非法流转拒绝、乐观锁版本冲突、多表写入回滚与并发派工。
 
-## 一、整理前的两个目录
+## 一、按评审意见完成的修改
 
-| 目录 | 状态流转测试 | 回滚测试 | 说明 |
-| --- | --- | --- | --- |
-| `D:\abc\项目\T03-facility-repair-main`（合并后快照） | `WorkOrderFlowIntegrationTest`，9 项 | `WorkOrderRollbackIntegrationTest`，1 项 | 另有 C 的 `FacilityAndReportingIntegrationTest` 4 项；`target/surefire-reports` 显示 14 项通过 |
-| `D:\abc\大数据\T03-facility-repair`（本目录，`feature/work-order-flow` 分支） | 无 | 无 | `backend/src/test` 目录不存在 |
+针对 PR 评审提出的待处理项，本次改动如下：
 
-整理时发现两处缺口：`docs/business-flow-record.md` 的「多表事务回滚」要求“状态日志写入抛异常后整体回滚”，原回滚用例只覆盖了维修记录唯一键冲突；「并发派工」也没有对应用例。本次一并补上。
+1. **数据库集成测试加显式启用开关**：B 的两组测试与 C 的测试一致，仅在环境变量 `T03_MYSQL_TEST=true` 时执行；默认 `mvn test` 全部跳过，不加载 Spring 上下文、不连接数据库。
+2. **专用测试库连接校验**：新增 `TestDatabaseGuard`，在执行任何清理 SQL、触发器创建/删除之前，先通过 `SELECT DATABASE()` 校验当前连接库在白名单内（`facility_repair_test`、`t03_facility_repair_test`），也可用环境变量 `T03_TEST_DATABASE` 指定本次允许的库名；不在白名单内直接抛 `IllegalStateException` 中止，不做任何写操作。
+3. **测试说明补齐准备与运行方法**：见第四节，包含专用库建库导数据、环境变量、默认跳过与显式启用两种执行方式。
+4. **分支依赖说明**：本分支只含 B 的代码，测试引用的认证类型、设施校验来自 A、C 分支；单独合入 main 仍需等 A、C 先合入后联调编译，见第六节。
 
-## 二、整理后的测试清单
+## 二、测试清单
 
 ### 1. WorkOrderFlowIntegrationTest（37 项）
 
@@ -58,34 +58,66 @@ R2 对应 `docs/business-flow-record.md` 的「多表事务回滚」，R4 对应
 | 多表事务回滚 | B | R1、R2 |
 | 横向越权（工单入口） | A | F4 |
 
-## 四、执行方式
+## 四、准备与运行方式
 
-前置条件：目标库已按顺序执行 `database/schema.sql`、`database/seed.sql`，六张表为 10、10、10、12、11、62 行。
+### 4.1 准备专用测试库
 
-环境变量（`app.jwt.secret` 必须是 Base64 编码的密钥，直接写明文会在 `JwtService` 构造时抛 `Illegal base64 character`）：
+在独立 MySQL（不要使用开发库或真实库）上创建专用测试库，并按顺序导入建表脚本与种子数据，六张表应为 10、10、10、12、11、62 行：
 
-```powershell
-$env:DB_URL      = 'jdbc:mysql://127.0.0.1:3306/facility_repair?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true'
-$env:DB_USER     = 'repair_app'
-$env:DB_PASSWORD = '<本机开发密码>'
-$env:JWT_SECRET  = '<Base64 密钥>'
+```sql
+CREATE DATABASE facility_repair_test DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+-- 依次执行 database/schema.sql、database/seed.sql
 ```
 
-执行状态流转与回滚两组用例：
+### 4.2 环境变量
+
+| 变量 | 说明 |
+| --- | --- |
+| `T03_MYSQL_TEST` | 集成测试开关，仅当值为 `true` 时执行数据库测试；不设置或为其他值时默认全部跳过 |
+| `DB_URL` | 专用测试库 JDBC 地址，库名必须在测试库白名单内 |
+| `DB_USER` / `DB_PASSWORD` | 测试库账号密码 |
+| `JWT_SECRET` | Base64 编码的密钥；写明文会在 `JwtService` 构造时抛 `Illegal base64 character` |
+| `T03_TEST_DATABASE` | 可选。指定本次允许的测试库名，用于默认白名单之外的自定义测试库 |
 
 ```powershell
-mvn -f backend/pom.xml -Dtest="WorkOrderFlowIntegrationTest,WorkOrderRollbackIntegrationTest" test
+$env:T03_MYSQL_TEST = 'true'
+$env:DB_URL         = 'jdbc:mysql://127.0.0.1:3306/facility_repair_test?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true'
+$env:DB_USER        = 'repair_app'
+$env:DB_PASSWORD    = '<测试库密码>'
+$env:JWT_SECRET     = '<Base64 密钥>'
 ```
 
-执行全部后端测试（含 C 的 4 项，需额外 `$env:T03_MYSQL_TEST = 'true'`）：
+### 4.3 执行命令
+
+默认执行（不设置 `T03_MYSQL_TEST`）：B、C 的数据库集成测试全部跳过，只做编译。
 
 ```powershell
 mvn -f backend/pom.xml test
 ```
 
-## 五、本次实测结果（2026-12-03）
+显式启用后，在专用测试库执行状态流转与回滚两组用例：
 
-环境：JDK 21.0.11、Maven 3.9、MySQL 8.0.29、种子库。
+```powershell
+mvn -f backend/pom.xml -Dtest="WorkOrderFlowIntegrationTest,WorkOrderRollbackIntegrationTest" test
+```
+
+执行全部后端测试（含 C 的 4 项）：
+
+```powershell
+mvn -f backend/pom.xml test
+```
+
+### 4.4 库名守卫说明
+
+`TestDatabaseGuard.requireTestDatabase` 在 `@BeforeEach`（清理/还原之前）和回滚类的 `@AfterEach`（清理 SQL、触发器删除之前）都会执行。若连接库不在白名单且未通过 `T03_TEST_DATABASE` 指定，测试直接报错中止，不会执行任何 `DELETE`、`UPDATE` 或触发器语句。
+
+## 五、实测结果（2026-12-05）
+
+环境：JDK 21.0.11、Maven 3.9.11、MySQL 8.0.29、专用库 `facility_repair_test` 种子数据。
+
+**默认执行（未设置 `T03_MYSQL_TEST`）**：三组数据库集成测试全部 `Skipped`，未连接数据库、未加载业务上下文。
+
+**显式启用（`T03_MYSQL_TEST=true`，专用测试库）**：
 
 | 测试类 | 数量 | 结果 |
 | --- | --- | --- |
@@ -94,11 +126,13 @@ mvn -f backend/pom.xml test
 | FacilityAndReportingIntegrationTest（C） | 4 | 全部通过 |
 | 合计 | 45 | 失败 0、错误 0 |
 
-跑完后数据库回到种子状态：9 号工单 `REPAIRING` v2、11 号工单 `PENDING_ASSIGNMENT` v0，维修记录 11 条、状态日志 62 条，临时触发器已删除。
+**守卫反向验证**：将连接切到非白名单库 `facility_repair` 并启用开关，4 项回滚测试在守卫处抛 `IllegalStateException` 中止；对照库工单状态、版本、维修记录与日志数量均未被改动，临时触发器未残留。
+
+跑完专用库后数据回到种子状态：9 号工单 `REPAIRING` v2、11 号工单 `PENDING_ASSIGNMENT` v0，维修记录 11 条、状态日志 62 条，临时触发器已删除。
 
 ## 六、注意事项
 
 1. 本目录分支 `feature/work-order-flow` 只包含 B 负责的类，测试引用的 `ResultCode`、`BusinessException`、`GlobalExceptionHandler`、`CurrentUser`、`FacilityMapper` 来自 A、C 的代码。在本目录单独执行 `mvn test` 会编译失败，需先合并 A、C 分支；上述结果是在合并后的基线上取得的。
 2. 用例依赖种子数据中的固定 ID（工单 1、6、7、9、10、11，用户 1、3、4、5、6、7、8、9、10），删改 `seed.sql` 后需同步调整断言。
-3. R1–R4 会真实写库，但均自带前后清理；不要在不允许建触发器或不能清理数据的库上运行 R2。
-4. 文件未提交、未推送，仅存放在本目录工作区。
+3. R1–R4 会真实写库，但均自带前后清理；R2 会创建并删除临时触发器，请务必在专用测试库运行，不要连开发库或真实库。
+4. 改动已在本地提交，未推送到远程。

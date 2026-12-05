@@ -25,6 +25,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -39,8 +40,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
  * 写入维修记录 → 写入状态日志」这一多表写入的原子性。每个用例前后自行还原工单 9、11 的种子状态。
  *
  * <p>前置条件：数据库已执行 database/schema.sql 与 database/seed.sql。
+ * 仅在环境变量 {@code T03_MYSQL_TEST=true} 时执行，默认 {@code mvn test} 跳过；执行清理 SQL 与
+ * 触发器操作前由 {@link TestDatabaseGuard} 校验为专用测试库。
  */
 @SpringBootTest(properties = "mybatis-plus.configuration.local-cache-scope=statement")
+@EnabledIfEnvironmentVariable(named = "T03_MYSQL_TEST", matches = "true")
 class WorkOrderRollbackIntegrationTest {
 
     /** 注入到状态日志表上的触发器，模拟日志写入失败，用于验证多表写入的整体回滚。 */
@@ -70,6 +74,7 @@ class WorkOrderRollbackIntegrationTest {
 
     @AfterEach
     void restoreSeedState() {
+        TestDatabaseGuard.requireTestDatabase(jdbcTemplate);
         jdbcTemplate.execute("DROP TRIGGER IF EXISTS trg_block_status_log");
         jdbcTemplate.update("DELETE FROM repair_record WHERE work_order_id = 9");
         jdbcTemplate.update("UPDATE work_order SET status = 'REPAIRING', version = 2, repair_round = 1, "

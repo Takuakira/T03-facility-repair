@@ -31,6 +31,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -50,9 +51,12 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>前置条件：目标库已依次执行 database/schema.sql 与 database/seed.sql（工单 1、6、7、9、10、11
  * 分别处于 CLOSED、ACCEPTED、PENDING_ACCEPTANCE、REPAIRING、ASSIGNED、PENDING_ASSIGNMENT）。
  * 类级 {@link Transactional} 保证用例结束后数据自动回滚，不污染种子库。
+ * 仅在环境变量 {@code T03_MYSQL_TEST=true} 时执行，默认 {@code mvn test} 跳过；连接前由
+ * {@link TestDatabaseGuard} 校验为专用测试库。
  */
 @SpringBootTest(properties = "mybatis-plus.configuration.local-cache-scope=statement")
 @Transactional
+@EnabledIfEnvironmentVariable(named = "T03_MYSQL_TEST", matches = "true")
 class WorkOrderFlowIntegrationTest {
 
     @Autowired
@@ -74,6 +78,7 @@ class WorkOrderFlowIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        TestDatabaseGuard.requireTestDatabase(jdbcTemplate);
         mockMvc = MockMvcBuilders.standaloneSetup(
                         dispatchTechnicianController, transitionController, historyController)
                 .setControllerAdvice(new GlobalExceptionHandler())
