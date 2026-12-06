@@ -1,5 +1,6 @@
 package edu.course.facilityrepair.service;
 
+import edu.course.facilityrepair.dto.WorkOrderAcceptRequest;
 import edu.course.facilityrepair.dto.WorkOrderCreateRequest;
 import edu.course.facilityrepair.security.CurrentUser;
 import edu.course.facilityrepair.vo.WorkOrderActionVO;
@@ -23,5 +24,9 @@ public class ReporterWorkOrderService {
     public WorkOrderVO create(CurrentUser user, WorkOrderCreateRequest request) {
         WorkOrderActionVO created = transitionService.create(user, request);
         return queryService.detail(user, created.id());
+    }
+
+    public WorkOrderActionVO accept(CurrentUser user, long workOrderId, WorkOrderAcceptRequest request) {
+        return transitionService.accept(user, workOrderId, request);
     }
 }

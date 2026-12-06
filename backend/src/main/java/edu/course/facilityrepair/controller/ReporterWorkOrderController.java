@@ -1,15 +1,19 @@
 package edu.course.facilityrepair.controller;
 
 import edu.course.facilityrepair.common.Result;
+import edu.course.facilityrepair.dto.WorkOrderAcceptRequest;
 import edu.course.facilityrepair.dto.WorkOrderCreateRequest;
 import edu.course.facilityrepair.security.CurrentUser;
 import edu.course.facilityrepair.service.ReporterWorkOrderService;
+import edu.course.facilityrepair.vo.WorkOrderActionVO;
 import edu.course.facilityrepair.vo.WorkOrderVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,5 +39,14 @@ public class ReporterWorkOrderController {
             @Parameter(hidden = true) @RequestAttribute(name = CurrentUser.ATTRIBUTE, required = false) CurrentUser user,
             @Valid @RequestBody WorkOrderCreateRequest request) {
         return Result.ok(service.create(user, request));
+    }
+
+    @PostMapping("/{id}/accept")
+    @Operation(summary = "验收通过", description = "报修人验收自己提交的待验收工单")
+    public Result<WorkOrderActionVO> accept(
+            @Parameter(hidden = true) @RequestAttribute(name = CurrentUser.ATTRIBUTE, required = false) CurrentUser user,
+            @PathVariable @Positive long id,
+            @Valid @RequestBody WorkOrderAcceptRequest request) {
+        return Result.ok(service.accept(user, id, request));
     }
 }
