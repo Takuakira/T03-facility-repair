@@ -17,3 +17,13 @@ newman run docs/api-test/t03.postman_collection.json -e 'C:\path\to\t03.local.pr
 ```
 
 [联调运行记录](run-results.md)记录了实测版本、断言结果和数据库核对结果。
+
+## C 模块 MySQL 测试
+
+在独立 MySQL 8 测试库依次导入 `database/schema.sql`、`database/seed.sql`，设置该库的 `DB_URL`、`DB_USER` 和 `DB_PASSWORD`。测试在 MockMvc 里传入服务端 `CurrentUser`，验证 Controller、Service、Mapper 和 MySQL，测试事务结束后自动回滚。JWT 签发和拦截器可用上面的 Postman 集合和真实 Token 核验。
+
+```powershell
+$env:T03_MYSQL_TEST = 'true'
+mvn -f backend/pom.xml -Dtest=FacilityAndReportingIntegrationTest test
+Remove-Item Env:T03_MYSQL_TEST
+```
