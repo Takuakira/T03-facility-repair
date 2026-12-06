@@ -3,6 +3,7 @@ package edu.course.facilityrepair.controller;
 import edu.course.facilityrepair.common.Result;
 import edu.course.facilityrepair.dto.WorkOrderAcceptRequest;
 import edu.course.facilityrepair.dto.WorkOrderCreateRequest;
+import edu.course.facilityrepair.dto.WorkOrderRejectRequest;
 import edu.course.facilityrepair.security.CurrentUser;
 import edu.course.facilityrepair.service.ReporterWorkOrderService;
 import edu.course.facilityrepair.vo.WorkOrderActionVO;
@@ -48,5 +49,14 @@ public class ReporterWorkOrderController {
             @PathVariable @Positive long id,
             @Valid @RequestBody WorkOrderAcceptRequest request) {
         return Result.ok(service.accept(user, id, request));
+    }
+
+    @PostMapping("/{id}/reject")
+    @Operation(summary = "验收退回", description = "报修人填写退回原因，要求对自己提交的待验收工单返工")
+    public Result<WorkOrderActionVO> reject(
+            @Parameter(hidden = true) @RequestAttribute(name = CurrentUser.ATTRIBUTE, required = false) CurrentUser user,
+            @PathVariable @Positive long id,
+            @Valid @RequestBody WorkOrderRejectRequest request) {
+        return Result.ok(service.reject(user, id, request));
     }
 }
