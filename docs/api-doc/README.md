@@ -1,6 +1,6 @@
 # T03 接口清单
 
-课程 4.4 要求至少 25 个 RESTful 接口，覆盖登录、基础数据管理、工单创建和查询、状态流转、异常处理与统计。T03 按现有业务规划 **27 个业务接口**，另有 1 个健康接口。当前仓库骨架已实现健康接口，业务接口按下表分工开发。
+课程 4.4 要求至少 25 个 RESTful 接口，覆盖登录、基础数据管理、工单创建和查询、状态流转、异常处理与统计。T03 的联调版本已实现 **27 个业务接口**，另有 1 个健康接口。
 
 ## 接口计数
 
@@ -54,9 +54,18 @@
 
 负责人指接口入口和该接口用例的开发责任。A 负责 11 个业务接口及健康检查，B 负责 7 个业务接口，C 负责 9 个业务接口。A 的工单创建、验收和退回入口调用 B 的统一写入服务。B 负责派工候选人查询和指派校验，两者共用维修员可派条件。C 的工单列表与详情复用 B 定义的数据范围，并实现对应的查询 SQL。类级边界见[分工表](../contribution-table.md)。
 
+## C 模块联调契约
+
+- **A 的 JWT 拦截器。** 校验 Token 签名、有效期和账号状态后，通过 `request.setAttribute(CurrentUser.ATTRIBUTE, new CurrentUser(userId, role))` 提供服务端身份，`role` 使用项目的 `Role` 枚举。C 的接口从该请求属性取身份，缺少身份返回 `401 UNAUTHORIZED`。A 的全局异常处理就绪后复用 `ApiException.status()`、`code()` 和 `getMessage()` 生成 `Result.error(...)`，并接替当前仅作用于 C Controller 的 `QueryApiExceptionHandler`。
+- **A 的设施分类。** C 直接关联 `facility_category`，读取 `id`、`name`、`enabled`。A 的启停操作更新 `enabled`，C 即可按该值联动设施可见性和可报修性。分类 CRUD 接口可并行开发。
+- **B 的工单写入与历史。** 请确认工单归属和时间仍使用 `reporter_id`、`assignee_id`、`created_at`、`closed_at` 和日志的 `to_status`、`changed_at`。列表、计数、详情和历史记录采用同一可见规则，报修人按本人 `reporter_id`，维修员按本人 `assignee_id`，派工员可查全量。B 建单时可调用 `FacilityService.requireReportable(facilityId)`；关单写 `closed_at`，退回写 `to_status='REWORK_REQUIRED'` 及 `changed_at`，供统计读取。
+- **C 的响应。** 设施包含 `enabled` 和 `categoryEnabled`。工单列表和详情返回设施、分类、报修人与维修员名称，待派工工单的维修员字段为空，响应中的工单日期为 UTC。状态分布返回七项 `{status,count}`，缺失状态补零。
+
 ## 提交验收
 
-A 从 `/v3/api-docs` 导出 OpenAPI，按方法和路径与上表逐项核对。27 项业务接口是团队开发目标，25 项是课程下限。健康接口单独验收，Knife4j 和 OpenAPI 入口用于查阅文档。B、C 复核各自接口的角色和响应，A 汇总 Apifox 或 Postman 的执行结果，核对业务分类和关键场景是否覆盖。
+- 启动三分支联调版本后，访问 `http://127.0.0.1:8080/doc.html` 查看 Knife4j，访问 `http://127.0.0.1:8080/v3/api-docs` 获取实时 OpenAPI。应用使用其他地址或端口时替换相应部分。
+- 2026-12-06 在 A `5d47886`、B `d60f549`、C `dc78761` 的组合版本上核对，两处文档入口均返回 `200`，28 组 HTTP 方法和路径与上表逐项一致。离线文件由实时接口导出，服务地址采用相对路径，并补充了 JWT Bearer 认证标记。健康检查、注册和登录标为公开。[OpenAPI 导出](openapi.json)
+- 主流程、返工、越权和统计的实测结果可在接口联调记录中查阅。按接口编号能定位到 Postman 中的对应请求。[联调运行记录](../api-test/run-results.md)
 
 ## 联调约定
 

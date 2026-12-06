@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.course.facilityrepair.mapper.WorkOrderMapper">
+
+    <update id="transition">
+        UPDATE work_order
+        SET status = #{toStatus},
+            updated_at = #{now},
+            version = version + 1
+            <if test="assigneeId != null">, assignee_id = #{assigneeId}</if>
+            <if test="repairRound != null">, repair_round = #{repairRound}</if>
+            <if test="closedAt != null">, closed_at = #{closedAt}</if>
+        WHERE id = #{id}
+          AND status = #{fromStatus}
+          AND version = #{expectedVersion}
+    </update>
+
+</mapper>
