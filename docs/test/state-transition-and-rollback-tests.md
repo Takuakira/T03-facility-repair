@@ -7,7 +7,7 @@ B 模块（工单流转）的集成测试整理稿，源码位于 `backend/src/t
 针对 PR 评审提出的待处理项，本次改动如下：
 
 1. **数据库集成测试加显式启用开关**：B 的两组测试与 C 的测试一致，仅在环境变量 `T03_MYSQL_TEST=true` 时执行；默认 `mvn test` 全部跳过，不加载 Spring 上下文、不连接数据库。
-2. **专用测试库连接校验**：新增 `TestDatabaseGuard`，在执行任何清理 SQL、触发器创建/删除之前，先通过 `SELECT DATABASE()` 校验当前连接库在白名单内（`facility_repair_test`、`t03_facility_repair_test`），也可用环境变量 `T03_TEST_DATABASE` 指定本次允许的库名；不在白名单内直接抛 `IllegalStateException` 中止，不做任何写操作。
+2. **专用测试库连接校验**：新增 `TestDatabaseGuard`，在执行任何清理 SQL、触发器创建/删除之前，先通过 `SELECT DATABASE()` 校验当前连接库在固定白名单内（`facility_repair_test`、`t03_facility_repair_test`）；不在白名单内直接抛 `IllegalStateException` 中止，不做任何写操作。白名单不接受环境变量覆盖。
 3. **测试说明补齐准备与运行方法**：见第四节，包含专用库建库导数据、环境变量、默认跳过与显式启用两种执行方式。
 4. **分支依赖说明**：本分支只含 B 的代码，测试引用的认证类型、设施校验来自 A、C 分支；单独合入 main 仍需等 A、C 先合入后联调编译，见第六节。
 
@@ -77,7 +77,6 @@ CREATE DATABASE facility_repair_test DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_090
 | `DB_URL` | 专用测试库 JDBC 地址，库名必须在测试库白名单内 |
 | `DB_USER` / `DB_PASSWORD` | 测试库账号密码 |
 | `JWT_SECRET` | Base64 编码的密钥；写明文会在 `JwtService` 构造时抛 `Illegal base64 character` |
-| `T03_TEST_DATABASE` | 可选。指定本次允许的测试库名，用于默认白名单之外的自定义测试库 |
 
 ```powershell
 $env:T03_MYSQL_TEST = 'true'
@@ -109,9 +108,9 @@ mvn -f backend/pom.xml test
 
 ### 4.4 库名守卫说明
 
-`TestDatabaseGuard.requireTestDatabase` 在 `@BeforeEach`（清理/还原之前）和回滚类的 `@AfterEach`（清理 SQL、触发器删除之前）都会执行。若连接库不在白名单且未通过 `T03_TEST_DATABASE` 指定，测试直接报错中止，不会执行任何 `DELETE`、`UPDATE` 或触发器语句。
+`TestDatabaseGuard.requireTestDatabase` 在 `@BeforeEach`（清理/还原之前）和回滚类的 `@AfterEach`（清理 SQL、触发器删除之前）都会执行。白名单固定为 `facility_repair_test`、`t03_facility_repair_test`，不接受任何环境变量覆盖；连接库不在白名单内时测试直接报错中止，不会执行任何 `DELETE`、`UPDATE` 或触发器语句。
 
-## 五、实测结果（2026-12-05）
+## 五、实测结果（2026-12-06）
 
 环境：JDK 21.0.11、Maven 3.9.11、MySQL 8.0.29、专用库 `facility_repair_test` 种子数据。
 
@@ -126,7 +125,7 @@ mvn -f backend/pom.xml test
 | FacilityAndReportingIntegrationTest（C） | 4 | 全部通过 |
 | 合计 | 45 | 失败 0、错误 0 |
 
-**守卫反向验证**：将连接切到非白名单库 `facility_repair` 并启用开关，4 项回滚测试在守卫处抛 `IllegalStateException` 中止；对照库工单状态、版本、维修记录与日志数量均未被改动，临时触发器未残留。
+**守卫反向验证**：将连接切到非白名单库 `facility_repair` 并启用开关，同时保留旧的 `T03_TEST_DATABASE=facility_repair` 环境变量，B 的两组测试仍在守卫处抛 `IllegalStateException` 中止；对照库工单状态、版本、预置维修记录与日志数量均未被改动，临时触发器未残留。
 
 跑完专用库后数据回到种子状态：9 号工单 `REPAIRING` v2、11 号工单 `PENDING_ASSIGNMENT` v0，维修记录 11 条、状态日志 62 条，临时触发器已删除。
 

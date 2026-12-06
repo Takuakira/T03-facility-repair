@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 final class TestDatabaseGuard {
 
-    /** 允许执行破坏性测试的测试库白名单。 */
+    /** 允许执行破坏性测试的测试库白名单，不接受环境变量覆盖。 */
     private static final Set<String> ALLOWED_TEST_DATABASES =
             Set.of("facility_repair_test", "t03_facility_repair_test");
 
@@ -19,16 +19,14 @@ final class TestDatabaseGuard {
     }
 
     /**
-     * 校验当前连接库属于专用测试库；不在白名单内则抛出 {@link IllegalStateException} 中止测试。
-     * 也可用环境变量 {@code T03_TEST_DATABASE} 指定本次测试允许的库名。
+     * 校验当前连接库属于专用测试库；不在白名单内则抛出 {@link IllegalStateException} 中止测试，
+     * 不执行任何清理 SQL 或触发器操作。
      */
     static void requireTestDatabase(JdbcTemplate jdbcTemplate) {
         String current = jdbcTemplate.queryForObject("SELECT DATABASE()", String.class);
-        String expected = System.getenv().getOrDefault("T03_TEST_DATABASE", "facility_repair_test");
-        boolean allowed = ALLOWED_TEST_DATABASES.contains(current) || expected.equals(current);
-        if (!allowed) {
+        if (!ALLOWED_TEST_DATABASES.contains(current)) {
             throw new IllegalStateException("数据库集成测试只允许连接专用测试库，当前连接库：" + current
-                    + "；请连接 " + ALLOWED_TEST_DATABASES + "，或通过 T03_TEST_DATABASE 指定测试库名");
+                    + "；请连接 " + ALLOWED_TEST_DATABASES + " 之一");
         }
     }
 }
