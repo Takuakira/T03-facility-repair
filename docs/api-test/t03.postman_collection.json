@@ -1,0 +1,2914 @@
+{
+  "info": {
+    "name": "T03 设施报修与派工平台接口联调",
+    "description": "覆盖接口清单 #1–28。请导入同目录的本地环境示例、填写专用测试账号的密码，再按文件夹顺序运行。运行会在独立测试库中通过 HTTP 创建分类、设施和工单。JWT 保存于本次运行变量。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 认证与角色",
+      "description": "从本地环境读取账号密码。后续请求使用本轮登录返回的 Token。",
+      "item": [
+        {
+          "name": "#1 健康检查",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const guid = pm.variables.replaceIn(\"{{$guid}}\");",
+                  "pm.variables.set(\"runSuffix\", guid.replace(/-/g, \"\").slice(0, 12));",
+                  "pm.variables.set(\"normalRequestId\", guid);",
+                  "pm.variables.set(\"reworkRequestId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.variables.set(\"disabledRequestId\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"应用可用\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/health"
+          },
+          "response": []
+        },
+        {
+          "name": "#2 注册且角色固定为报修人",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const username = \"t03_\" + pm.variables.get(\"runSuffix\");",
+                  "const password = pm.environment.get(\"reporterPassword\");",
+                  "pm.variables.set(\"registerBody\", JSON.stringify({ username: username, password: password, displayName: \"接口测试\", role: \"DISPATCHER\" }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"注册角色为 REQUESTER，响应省略密码字段\", function () {",
+                  "    pm.expect(result.data.role).to.equal(\"REQUESTER\");",
+                  "    pm.expect(result.data).not.to.have.property(\"passwordHash\");",
+                  "    pm.expect(result.data).not.to.have.property(\"password\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{{registerBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#3 错误密码",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const username = pm.environment.get(\"reporterUsername\");",
+                  "const password = pm.environment.get(\"reporterPassword\") + \"-invalid\";",
+                  "pm.variables.set(\"loginBody\", JSON.stringify({ username: username, password: password }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 UNAUTHORIZED\", function () {",
+                  "    pm.expect(result.code).to.equal(\"UNAUTHORIZED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#3 报修人登录",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const username = pm.environment.get(\"reporterUsername\");",
+                  "const password = pm.environment.get(\"reporterPassword\");",
+                  "pm.variables.set(\"loginBody\", JSON.stringify({ username: username, password: password }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"签发 JWT，身份为 REQUESTER\", function () {",
+                  "    pm.expect(result.data.user.role).to.equal(\"REQUESTER\");",
+                  "    pm.expect(typeof result.data.token === \"string\" && result.data.token.length > 0).to.be.true;",
+                  "    pm.variables.set(\"reporterToken\", result.data.token);",
+                  "    pm.variables.set(\"reporterId\", result.data.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#3 另一报修人登录",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const username = pm.environment.get(\"otherReporterUsername\");",
+                  "const password = pm.environment.get(\"otherReporterPassword\");",
+                  "pm.variables.set(\"loginBody\", JSON.stringify({ username: username, password: password }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"签发 JWT，身份为 REQUESTER\", function () {",
+                  "    pm.expect(result.data.user.role).to.equal(\"REQUESTER\");",
+                  "    pm.expect(typeof result.data.token === \"string\" && result.data.token.length > 0).to.be.true;",
+                  "    pm.variables.set(\"otherReporterToken\", result.data.token);",
+                  "    pm.variables.set(\"otherReporterId\", result.data.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#3 派工员登录",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const username = pm.environment.get(\"dispatcherUsername\");",
+                  "const password = pm.environment.get(\"dispatcherPassword\");",
+                  "pm.variables.set(\"loginBody\", JSON.stringify({ username: username, password: password }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"签发 JWT，身份为 DISPATCHER\", function () {",
+                  "    pm.expect(result.data.user.role).to.equal(\"DISPATCHER\");",
+                  "    pm.expect(typeof result.data.token === \"string\" && result.data.token.length > 0).to.be.true;",
+                  "    pm.variables.set(\"dispatcherToken\", result.data.token);",
+                  "    pm.variables.set(\"dispatcherId\", result.data.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#3 维修员登录",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const username = pm.environment.get(\"technicianUsername\");",
+                  "const password = pm.environment.get(\"technicianPassword\");",
+                  "pm.variables.set(\"loginBody\", JSON.stringify({ username: username, password: password }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"签发 JWT，身份为 TECHNICIAN\", function () {",
+                  "    pm.expect(result.data.user.role).to.equal(\"TECHNICIAN\");",
+                  "    pm.expect(typeof result.data.token === \"string\" && result.data.token.length > 0).to.be.true;",
+                  "    pm.variables.set(\"technicianToken\", result.data.token);",
+                  "    pm.variables.set(\"technicianId\", result.data.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#4 查看当前账号",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"当前账号与登录身份一致\", function () {",
+                  "    pm.expect(result.data.id).to.equal(Number(pm.variables.get(\"reporterId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "response": []
+        },
+        {
+          "name": "#4 缺少 Token 被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 UNAUTHORIZED\", function () {",
+                  "    pm.expect(result.code).to.equal(\"UNAUTHORIZED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "response": []
+        },
+        {
+          "name": "#5 派工员查询维修员候选人",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"候选人列表含本轮维修员\", function () {",
+                  "    pm.expect(result.data.some(user => user.id === Number(pm.variables.get(\"technicianId\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/technicians"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 种子数据统计",
+      "description": "默认统计窗口对应 database/seed.sql 的固定基线。",
+      "item": [
+        {
+          "name": "#27 平均处理时长和返工单数",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"平均 86.67 分钟，返工单数 3\", function () {",
+                  "    pm.expect(Number(result.data.averageHandlingMinutes)).to.equal(86.67);",
+                  "    pm.expect(result.data.reworkedOrders).to.equal(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/statistics/summary?from={{statisticsFrom}}&to={{statisticsTo}}"
+          },
+          "response": []
+        },
+        {
+          "name": "#28 七种状态及其数量",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"已关闭 6 张，其余六种状态各 1 张\", function () {",
+                  "    const byStatus = Object.fromEntries(result.data.map(row => [row.status, row.count]));",
+                  "    pm.expect(byStatus).to.deep.equal({ PENDING_ASSIGNMENT: 1, ASSIGNED: 1, REPAIRING: 1, PENDING_ACCEPTANCE: 1, ACCEPTED: 1, REWORK_REQUIRED: 1, CLOSED: 6 });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/statistics/status-distribution?from={{statisticsFrom}}&to={{statisticsTo}}"
+          },
+          "response": []
+        },
+        {
+          "name": "#27 报修人查询统计被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 FORBIDDEN\", function () {",
+                  "    pm.expect(result.code).to.equal(\"FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/statistics/summary?from={{statisticsFrom}}&to={{statisticsTo}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 分类和设施",
+      "description": "使用本轮生成的唯一编码测试主数据。后续工单使用此处创建的设施。",
+      "item": [
+        {
+          "name": "#8 派工员新增分类",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"分类默认启用并记录 ID\", function () {",
+                  "    pm.expect(result.data.enabled).to.equal(true);",
+                  "    pm.variables.set(\"categoryId\", result.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facility-categories",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"T03-C-{{runSuffix}}\",\n  \"name\": \"接口联调分类\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#6 报修人按编码分页查询分类",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"只返回本轮分类\", function () {",
+                  "    pm.expect(result.data.total).to.equal(1);",
+                  "    pm.expect(result.data.records[0].id).to.equal(Number(pm.variables.get(\"categoryId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facility-categories?keyword=T03-C-{{runSuffix}}&enabled=true&page=1&size=5"
+          },
+          "response": []
+        },
+        {
+          "name": "#7 报修人查看分类详情",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"分类启用\", function () {",
+                  "    pm.expect(result.data.enabled).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facility-categories/{{categoryId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "#9 派工员修改分类名称",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"分类名称已更新\", function () {",
+                  "    pm.expect(result.data.name).to.equal(\"接口联调分类更新\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facility-categories/{{categoryId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"T03-C-{{runSuffix}}\",\n  \"name\": \"接口联调分类更新\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#13 派工员新增设施",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"设施启用且属于本轮分类\", function () {",
+                  "    pm.expect(result.data.enabled).to.equal(true);",
+                  "    pm.expect(result.data.categoryId).to.equal(Number(pm.variables.get(\"categoryId\")));",
+                  "    pm.variables.set(\"facilityId\", result.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facilities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": {{categoryId}},\n  \"code\": \"T03-F-{{runSuffix}}\",\n  \"name\": \"接口联调设施\",\n  \"location\": \"测试楼101\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#11 报修人分页查询设施",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"只返回本轮设施\", function () {",
+                  "    pm.expect(result.data.total).to.equal(1);",
+                  "    pm.expect(result.data.records[0].id).to.equal(Number(pm.variables.get(\"facilityId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facilities?categoryId={{categoryId}}&keyword=T03-F-{{runSuffix}}&page=1&size=5"
+          },
+          "response": []
+        },
+        {
+          "name": "#14 派工员修改设施地点",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"地点已更新\", function () {",
+                  "    pm.expect(result.data.location).to.equal(\"测试楼202\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facilities/{{facilityId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": {{categoryId}},\n  \"code\": \"T03-F-{{runSuffix}}\",\n  \"name\": \"接口联调设施\",\n  \"location\": \"测试楼202\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#15 派工员停用设施",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"设施已停用\", function () {",
+                  "    pm.expect(result.data.enabled).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facilities/{{facilityId}}/enabled",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#12 停用设施对报修人隐藏",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 NOT_FOUND\", function () {",
+                  "    pm.expect(result.code).to.equal(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facilities/{{facilityId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "#15 派工员重新启用设施",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"设施已重新启用\", function () {",
+                  "    pm.expect(result.data.enabled).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facilities/{{facilityId}}/enabled",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#10 派工员停用分类",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"分类已停用\", function () {",
+                  "    pm.expect(result.data.enabled).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facility-categories/{{categoryId}}/enabled",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#12 分类停用后设施对报修人隐藏",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 NOT_FOUND\", function () {",
+                  "    pm.expect(result.code).to.equal(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facilities/{{facilityId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "#16 分类停用后建单被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 VALIDATION_ERROR\", function () {",
+                  "    pm.expect(result.code).to.equal(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestId\": \"{{disabledRequestId}}\",\n  \"facilityId\": {{facilityId}},\n  \"title\": \"停用分类报修测试\",\n  \"description\": \"应被拒绝\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#10 派工员重新启用分类",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"分类已重新启用\", function () {",
+                  "    pm.expect(result.data.enabled).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facility-categories/{{categoryId}}/enabled",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#12 报修人查看已启用的设施和分类",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"设施和所属分类均已启用\", function () {",
+                  "    pm.expect(result.data.enabled).to.equal(true);",
+                  "    pm.expect(result.data.categoryEnabled).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/facilities/{{facilityId}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 正常工单与越权",
+      "description": "从创建到关单。同步传递各次流转返回的 version。",
+      "item": [
+        {
+          "name": "#16 创建正常流程工单",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"返回完整详情与待派工状态\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"PENDING_ASSIGNMENT\");",
+                  "    pm.expect(result.data.version).to.equal(0);",
+                  "    pm.expect(result.data.reporterId).to.equal(Number(pm.variables.get(\"reporterId\")));",
+                  "    pm.expect(result.data.facilityId).to.equal(Number(pm.variables.get(\"facilityId\")));",
+                  "    pm.expect(result.data.facilityName).to.equal(\"接口联调设施\");",
+                  "    pm.variables.set(\"normalOrderId\", result.data.id);",
+                  "    pm.variables.set(\"normalVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestId\": \"{{normalRequestId}}\",\n  \"facilityId\": {{facilityId}},\n  \"title\": \"T03 正常流程 {{runSuffix}}\",\n  \"description\": \"接口测试正常流程\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#16 相同 requestId 重复提交",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 DUPLICATE_REQUEST\", function () {",
+                  "    pm.expect(result.code).to.equal(\"DUPLICATE_REQUEST\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestId\": \"{{normalRequestId}}\",\n  \"facilityId\": {{facilityId}},\n  \"title\": \"T03 正常流程 {{runSuffix}}\",\n  \"description\": \"接口测试正常流程\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#17 本人分页查询工单",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"只找到本次创建的一张工单\", function () {",
+                  "    pm.expect(result.data.total).to.equal(1);",
+                  "    pm.expect(result.data.records[0].id).to.equal(Number(pm.variables.get(\"normalOrderId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders?facilityId={{facilityId}}&status=PENDING_ASSIGNMENT&page=1&size=5"
+          },
+          "response": []
+        },
+        {
+          "name": "#18 本人查看新工单详情",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"工单归属和联表设施名称正确\", function () {",
+                  "    pm.expect(result.data.reporterId).to.equal(Number(pm.variables.get(\"reporterId\")));",
+                  "    pm.expect(result.data.facilityName).to.equal(\"接口联调设施\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "#18 另一报修人查询该工单被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 NOT_FOUND\", function () {",
+                  "    pm.expect(result.code).to.equal(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherReporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "#21 报修人派工被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 FORBIDDEN\", function () {",
+                  "    pm.expect(result.code).to.equal(\"FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{normalVersion}},\n  \"technicianId\": {{technicianId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#21 派工员指派维修员",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 ASSIGNED，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"ASSIGNED\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"normalVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(0);",
+                  "    pm.variables.set(\"normalVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{normalVersion}},\n  \"technicianId\": {{technicianId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#22 维修员首次开工",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 REPAIRING，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"REPAIRING\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"normalVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(1);",
+                  "    pm.variables.set(\"normalVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{technicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}/start",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{normalVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#23 维修员提交完工",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 PENDING_ACCEPTANCE，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"PENDING_ACCEPTANCE\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"normalVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(1);",
+                  "    pm.variables.set(\"normalVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{technicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}/finish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{normalVersion}},\n  \"summary\": \"首轮维修完成\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#24 报修人验收通过",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 ACCEPTED，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"ACCEPTED\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"normalVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(1);",
+                  "    pm.variables.set(\"normalVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{normalVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#26 派工员关单",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 CLOSED，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"CLOSED\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"normalVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(1);",
+                  "    pm.variables.set(\"normalVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}/close",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{normalVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#19 核对 6 条状态日志",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态日志完整且顺序一致\", function () {",
+                  "    pm.expect(result.data.map(log => log.toStatus)).to.deep.equal([\"PENDING_ASSIGNMENT\",\"ASSIGNED\",\"REPAIRING\",\"PENDING_ACCEPTANCE\",\"ACCEPTED\",\"CLOSED\"]);",
+                  "    pm.expect(result.data[0].fromStatus).to.equal(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}/status-logs"
+          },
+          "response": []
+        },
+        {
+          "name": "#20 核对 1 条维修记录",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"维修记录按轮次排列\", function () {",
+                  "    pm.expect(result.data.map(record => record.roundNo)).to.deep.equal([1]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{normalOrderId}}/repair-records"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 退回、返工与二次验收",
+      "description": "先验证错误请求，再由原报修人退回，由原维修员返工。",
+      "item": [
+        {
+          "name": "#16 创建返工流程工单",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"返回完整详情与待派工状态\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"PENDING_ASSIGNMENT\");",
+                  "    pm.expect(result.data.version).to.equal(0);",
+                  "    pm.expect(result.data.reporterId).to.equal(Number(pm.variables.get(\"reporterId\")));",
+                  "    pm.expect(result.data.facilityId).to.equal(Number(pm.variables.get(\"facilityId\")));",
+                  "    pm.expect(result.data.facilityName).to.equal(\"接口联调设施\");",
+                  "    pm.variables.set(\"reworkOrderId\", result.data.id);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestId\": \"{{reworkRequestId}}\",\n  \"facilityId\": {{facilityId}},\n  \"title\": \"T03 返工流程 {{runSuffix}}\",\n  \"description\": \"接口测试返工流程\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#21 派工员指派维修员",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 ASSIGNED，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"ASSIGNED\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"reworkVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(0);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}},\n  \"technicianId\": {{technicianId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#22 维修员首次开工",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 REPAIRING，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"REPAIRING\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"reworkVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(1);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{technicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/start",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#23 维修员提交完工",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 PENDING_ACCEPTANCE，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"PENDING_ACCEPTANCE\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"reworkVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(1);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{technicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/finish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}},\n  \"summary\": \"首轮维修完成\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#25 空白退回原因被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 VALIDATION_ERROR\", function () {",
+                  "    pm.expect(result.code).to.equal(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}},\n  \"reason\": \" \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#25 另一报修人退回被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 NOT_FOUND\", function () {",
+                  "    pm.expect(result.code).to.equal(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherReporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}},\n  \"reason\": \"无权退回\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#24 另一报修人验收被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 NOT_FOUND\", function () {",
+                  "    pm.expect(result.code).to.equal(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherReporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#25 使用旧版本退回被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 VERSION_CONFLICT\", function () {",
+                  "    pm.expect(result.code).to.equal(\"VERSION_CONFLICT\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 0,\n  \"reason\": \"版本已过期\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#25 原报修人退回工单",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 REWORK_REQUIRED，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"REWORK_REQUIRED\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"reworkVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(1);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}},\n  \"reason\": \"试运行时仍有异响\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#25 重复退回被拒绝",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 INVALID_TRANSITION\", function () {",
+                  "    pm.expect(result.code).to.equal(\"INVALID_TRANSITION\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}},\n  \"reason\": \"重复退回\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#22 原维修员开始第二轮维修",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 REPAIRING，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"REPAIRING\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"reworkVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(2);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{technicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/start",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#23 第二轮完工重新进入待验收",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 PENDING_ACCEPTANCE，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"PENDING_ACCEPTANCE\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"reworkVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(2);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{technicianToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/finish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}},\n  \"summary\": \"返工完成且复测通过\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#24 报修人验收通过",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 ACCEPTED，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"ACCEPTED\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"reworkVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(2);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/accept",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#26 派工员关单",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态为 CLOSED，版本加一\", function () {",
+                  "    pm.expect(result.data.status).to.equal(\"CLOSED\");",
+                  "    pm.expect(result.data.version).to.equal(Number(pm.variables.get(\"reworkVersion\")) + 1);",
+                  "    pm.expect(result.data.repairRound).to.equal(2);",
+                  "    pm.variables.set(\"reworkVersion\", result.data.version);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/close",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{reworkVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "#19 核对 9 条状态日志",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"状态日志完整且顺序一致\", function () {",
+                  "    pm.expect(result.data.map(log => log.toStatus)).to.deep.equal([\"PENDING_ASSIGNMENT\",\"ASSIGNED\",\"REPAIRING\",\"PENDING_ACCEPTANCE\",\"REWORK_REQUIRED\",\"REPAIRING\",\"PENDING_ACCEPTANCE\",\"ACCEPTED\",\"CLOSED\"]);",
+                  "    pm.expect(result.data[0].fromStatus).to.equal(null);",
+                  "    const rejection = result.data.find(log => log.toStatus === \"REWORK_REQUIRED\");",
+                  "    pm.expect(rejection.note).to.equal(\"试运行时仍有异响\");",
+                  "    pm.expect(rejection.operatorId).to.equal(Number(pm.variables.get(\"reporterId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/status-logs"
+          },
+          "response": []
+        },
+        {
+          "name": "#20 核对 2 条维修记录",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"维修记录按轮次排列\", function () {",
+                  "    pm.expect(result.data.map(record => record.roundNo)).to.deep.equal([1,2]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{reporterToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/work-orders/{{reworkOrderId}}/repair-records"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
