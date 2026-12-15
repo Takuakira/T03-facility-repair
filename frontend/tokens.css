@@ -1,0 +1,273 @@
+/* ==========================================================================
+   T03 设施报修与派工平台 · 可复用 Design Tokens 与基础语义样式
+   面向校园设施运维场景：高对比、克制清晰、适配桌面端录屏与窄屏浏览
+   ========================================================================== */
+
+:root {
+  /* ---------- 1. 字体排印 (Typography) ---------- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "SFMono-Regular",
+    ui-monospace, Menlo, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+
+  /* ---------- 2. 中性色与表面层级 (Neutral & Surface) ---------- */
+  --color-canvas: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8fafc;
+  --color-surface-hover: #f1f5f9;
+
+  --color-sidebar-bg: #132238;
+  --color-sidebar-hover: #1d3252;
+  --color-sidebar-active: #2563eb;
+  --color-sidebar-text: #cbd5e1;
+  --color-sidebar-text-active: #ffffff;
+  --color-sidebar-border: rgba(255, 255, 255, 0.08);
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+  --color-text-disabled: #94a3b8;
+
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* ---------- 3. 品牌色与交互色 (Brand & Semantic) ---------- */
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-primary-soft: #eff6ff;
+  --color-primary-border: #bfdbfe;
+
+  --color-success: #047857;
+  --color-success-hover: #065f46;
+  --color-success-soft: #ecfdf5;
+  --color-success-border: #a7f3d0;
+
+  --color-warning: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-warning-border: #fde68a;
+
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
+  --color-danger-soft: #fef2f2;
+  --color-danger-border: #fecaca;
+
+  --color-info: #0369a1;
+  --color-info-soft: #f0f9ff;
+  --color-info-border: #bae6fd;
+
+  /* ---------- 4. 工单 7 状态专用色板 (Work Order Statuses) ---------- */
+  /* PENDING_ASSIGNMENT 待派工 */
+  --status-pending-bg: #fef3c7;
+  --status-pending-fg: #92400e;
+  --status-pending-border: #fcd34d;
+  --status-pending-dot: #d97706;
+
+  /* ASSIGNED 已派工 */
+  --status-assigned-bg: #dbeafe;
+  --status-assigned-fg: #1e40af;
+  --status-assigned-border: #93c5fd;
+  --status-assigned-dot: #2563eb;
+
+  /* REPAIRING 维修中 */
+  --status-repairing-bg: #e0f2fe;
+  --status-repairing-fg: #075985;
+  --status-repairing-border: #7dd3fc;
+  --status-repairing-dot: #0284c7;
+
+  /* PENDING_ACCEPTANCE 待验收 */
+  --status-acceptance-bg: #ede9fe;
+  --status-acceptance-fg: #5b21b6;
+  --status-acceptance-border: #c4b5fd;
+  --status-acceptance-dot: #7c3aed;
+
+  /* REWORK_REQUIRED 待返工 */
+  --status-rework-bg: #fee2e2;
+  --status-rework-fg: #991b1b;
+  --status-rework-border: #fca5a5;
+  --status-rework-dot: #dc2626;
+
+  /* ACCEPTED 已验收 */
+  --status-accepted-bg: #d1fae5;
+  --status-accepted-fg: #065f46;
+  --status-accepted-border: #6ee7b7;
+  --status-accepted-dot: #059669;
+
+  /* CLOSED 已关闭 */
+  --status-closed-bg: #f1f5f9;
+  --status-closed-fg: #475569;
+  --status-closed-border: #cbd5e1;
+  --status-closed-dot: #64748b;
+
+  /* ---------- 5. 角色标识色板 (Roles) ---------- */
+  --role-requester-bg: #ccfbf1;
+  --role-requester-fg: #0f766e;
+  --role-requester-border: #99f6e4;
+
+  --role-dispatcher-bg: #dbeafe;
+  --role-dispatcher-fg: #1d4ed8;
+  --role-dispatcher-border: #bfdbfe;
+
+  --role-technician-bg: #ffedd5;
+  --role-technician-fg: #c2410c;
+  --role-technician-border: #fed7aa;
+
+  /* ---------- 6. 间距、圆角、阴影与布局尺寸 (Layout & Spacing) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 9999px;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+
+  --sidebar-width: 236px;
+  --topbar-height: 54px;
+  --content-max-width: 1320px;
+
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-sidebar: 40;
+  --z-modal: 60;
+  --z-toast: 80;
+}
+
+/* ---------- 可复用工单状态徽章 ---------- */
+.t03-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.t03-status-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.t03-status-badge--lg {
+  padding: 4px 12px;
+  font-size: var(--text-sm);
+}
+
+.t03-status-badge[data-status="PENDING_ASSIGNMENT"] {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-fg);
+  border-color: var(--status-pending-border);
+}
+.t03-status-badge[data-status="PENDING_ASSIGNMENT"]::before {
+  background: var(--status-pending-dot);
+}
+
+.t03-status-badge[data-status="ASSIGNED"] {
+  background: var(--status-assigned-bg);
+  color: var(--status-assigned-fg);
+  border-color: var(--status-assigned-border);
+}
+.t03-status-badge[data-status="ASSIGNED"]::before {
+  background: var(--status-assigned-dot);
+}
+
+.t03-status-badge[data-status="REPAIRING"] {
+  background: var(--status-repairing-bg);
+  color: var(--status-repairing-fg);
+  border-color: var(--status-repairing-border);
+}
+.t03-status-badge[data-status="REPAIRING"]::before {
+  background: var(--status-repairing-dot);
+}
+
+.t03-status-badge[data-status="PENDING_ACCEPTANCE"] {
+  background: var(--status-acceptance-bg);
+  color: var(--status-acceptance-fg);
+  border-color: var(--status-acceptance-border);
+}
+.t03-status-badge[data-status="PENDING_ACCEPTANCE"]::before {
+  background: var(--status-acceptance-dot);
+}
+
+.t03-status-badge[data-status="REWORK_REQUIRED"] {
+  background: var(--status-rework-bg);
+  color: var(--status-rework-fg);
+  border-color: var(--status-rework-border);
+}
+.t03-status-badge[data-status="REWORK_REQUIRED"]::before {
+  background: var(--status-rework-dot);
+}
+
+.t03-status-badge[data-status="ACCEPTED"] {
+  background: var(--status-accepted-bg);
+  color: var(--status-accepted-fg);
+  border-color: var(--status-accepted-border);
+}
+.t03-status-badge[data-status="ACCEPTED"]::before {
+  background: var(--status-accepted-dot);
+}
+
+.t03-status-badge[data-status="CLOSED"] {
+  background: var(--status-closed-bg);
+  color: var(--status-closed-fg);
+  border-color: var(--status-closed-border);
+}
+.t03-status-badge[data-status="CLOSED"]::before {
+  background: var(--status-closed-dot);
+}
+
+/* ---------- 可复用角色徽章 ---------- */
+.t03-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.t03-role-badge[data-role="REQUESTER"] {
+  background: var(--role-requester-bg);
+  color: var(--role-requester-fg);
+  border-color: var(--role-requester-border);
+}
+
+.t03-role-badge[data-role="DISPATCHER"] {
+  background: var(--role-dispatcher-bg);
+  color: var(--role-dispatcher-fg);
+  border-color: var(--role-dispatcher-border);
+}
+
+.t03-role-badge[data-role="TECHNICIAN"] {
+  background: var(--role-technician-bg);
+  color: var(--role-technician-fg);
+  border-color: var(--role-technician-border);
+}

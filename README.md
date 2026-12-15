@@ -13,7 +13,7 @@
 | 三人分工、依赖、集成顺序与贡献登记 | [贡献与分工](docs/contribution-table.md) |
 | 演示场景、验证证据与最终提交物 | [流程验证](docs/business-flow-record.md) · [交付清单](docs/submission-checklist.md) |
 
-当前阶段是开工骨架。后端已有 Maven 工程、统一响应、健康接口、角色和状态枚举、MyBatis-Plus 分页配置以及 Knife4j 入口。前端已有健康联通页，数据库已有建表和模拟数据。登录、权限与工单业务由三位成员按接口清单实现。
+前端通过同源 `/api/` 连接 Spring Boot 后端，支持三种角色的工单流转、设施和分类管理、运维统计。参见[前端启动与答辩核验](frontend/README.md)。
 
 ## 仓库结构
 
@@ -33,7 +33,7 @@ T03-facility-repair/
 │       │   ├── config/      框架配置
 │       │   └── security/    JWT、登录身份和拦截器
 │       └── resources/      配置和 Mapper XML
-├── frontend/                静态联通页与 Nginx 配置
+├── frontend/                报修与派工前端、联调测试与 Nginx 配置
 ├── database/                schema.sql 与 seed.sql
 ├── docs/                    设计、接口、测试证据、分工与交付
 ├── compose.yml              Frontend + Backend + MySQL
@@ -57,7 +57,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-- 前端联通页访问 `http://localhost:8081/`。
+- 前端登录页访问 `http://localhost:8081/`。
 - 后端健康接口访问 `http://localhost:8080/api/health`。
 - Knife4j 访问 `http://localhost:8080/doc.html`，原始 OpenAPI JSON 位于 `/v3/api-docs`。
 - MySQL 在数据卷首次初始化时依次执行 `schema.sql` 与 `seed.sql`。已有数据卷需另行执行所需的数据库变更。
