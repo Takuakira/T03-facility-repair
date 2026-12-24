@@ -995,6 +995,19 @@
         ],
         "summary": "查询启用的维修员候选列表",
         "operationId": "listTechnicians",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "query",
+            "description": "设施分类 ID。传入时按当前任务数升序、同类已关单数降序、维修员 ID 升序排列",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "exclusiveMinimum": 0
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1824,6 +1837,14 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "activeOrderCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categoryCompletedCount": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

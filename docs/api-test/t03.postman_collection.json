@@ -539,6 +539,57 @@
             "url": "{{baseUrl}}/api/users/technicians"
           },
           "response": []
+        },
+        {
+          "name": "#5 按供电分类推荐维修员",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const result = pm.response.json();",
+                  "pm.test(\"业务码 OK\", function () {",
+                  "    pm.expect(result.code).to.equal(\"OK\");",
+                  "});",
+                  "pm.test(\"按当前任务数、同类已关单数和编号排序\", function () {",
+                  "    const users = result.data;",
+                  "    pm.expect(users.length).to.be.above(0);",
+                  "    users.forEach(function (user, i) {",
+                  "        pm.expect(user.activeOrderCount).to.be.at.least(0);",
+                  "        pm.expect(user.categoryCompletedCount).to.be.at.least(0);",
+                  "        if (i === 0) return;",
+                  "        const prev = users[i - 1];",
+                  "        const order = prev.activeOrderCount - user.activeOrderCount",
+                  "            || user.categoryCompletedCount - prev.categoryCompletedCount",
+                  "            || prev.id - user.id;",
+                  "        pm.expect(order).to.be.below(0);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{dispatcherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/technicians?categoryId=2"
+          },
+          "response": []
         }
       ]
     },

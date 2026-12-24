@@ -27,7 +27,7 @@
 | 2 | `POST /api/auth/register` | 公开 | username、password、displayName，返回账户视图 | A |
 | 3 | `POST /api/auth/login` | 公开 | username、password，返回 token、expiresAt、账户视图 | A |
 | 4 | `GET /api/auth/me` | R/D/T | 当前账户视图 | A |
-| 5 | `GET /api/users/technicians` | D | 启用的维修员选择列表 | B |
+| 5 | `GET /api/users/technicians` | D | 启用的维修员列表，可传 `categoryId` 获取派工推荐 | B |
 | 6 | `GET /api/facility-categories` | R/D/T | 分类分页，按 keyword、enabled 过滤 | A |
 | 7 | `GET /api/facility-categories/{id}` | R/D/T | 分类详情 | A |
 | 8 | `POST /api/facility-categories` | D | code、name，默认启用 | A |
@@ -53,6 +53,17 @@
 | 28 | `GET /api/statistics/status-distribution` | D | from、to，返回每个状态的数量 | C |
 
 负责人指接口入口和该接口用例的开发责任。A 负责 11 个业务接口及健康检查，B 负责 7 个业务接口，C 负责 9 个业务接口。A 的工单创建、验收和退回入口调用 B 的统一写入服务。B 负责派工候选人查询和指派校验，两者共用维修员可派条件。C 的工单列表与详情复用 B 定义的数据范围，并实现对应的查询 SQL。类级边界见[分工表](../contribution-table.md)。
+
+## 派工时如何推荐维修员
+
+派工员打开待派工工单时，页面将详情中的 `categoryId` 传给 #5。例如，供电类工单请求 `GET /api/users/technicians?categoryId=2`。不传该参数时，接口仍按编号升序返回 `id`、`username`、`displayName`。传入正整数时，每位启用的维修员多返回两项统计。
+
+| 字段 | 统计范围 | 排序规则 |
+| --- | --- | --- |
+| `activeOrderCount` | 该维修员名下所有分类中已派工、维修中、待返工的工单数 | 越少越靠前 |
+| `categoryCompletedCount` | 按设施当前分类统计该维修员已关闭的同类工单，每张工单只计一次 | 当前任务数相同时，越多越靠前 |
+
+没有历史工单的维修员也会列出，计数为 0。两项都相同时按维修员编号升序展示。若多人并列第一，页面会显示并列人数。刷新工单可重新查询。派工员可选任意启用的维修员，点击“指派维修员”后才调用 #21，原有角色、工单状态和版本校验保持不变。
 
 ## C 模块联调契约
 

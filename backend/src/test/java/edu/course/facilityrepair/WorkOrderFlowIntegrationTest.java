@@ -91,7 +91,9 @@ class WorkOrderFlowIntegrationTest {
         mockMvc.perform(as(get("/api/users/technicians"), 7, Role.DISPATCHER))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("OK"))
-                .andExpect(jsonPath("$.data.length()").value(2));
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].activeOrderCount").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data[0].categoryCompletedCount").doesNotHaveJsonPath());
 
         jdbcTemplate.update("UPDATE sys_user SET enabled = FALSE WHERE id = 10");
 
@@ -99,6 +101,34 @@ class WorkOrderFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].id").value(9));
+        recommendations(2).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(9));
+    }
+
+    @Test
+    @DisplayName("派工优先考虑当前任务数，任务数相同看同类关单数，再按编号排序")
+    void ranksTechniciansByLoadThenCategoryHistory() throws Exception {
+        // 供电工单 2、12 各有两轮维修，按工单统计为两单。
+        recommendations(2)
+                .andExpect(jsonPath("$.data[0].id").value(9))
+                .andExpect(jsonPath("$.data[0].activeOrderCount").value(1))
+                .andExpect(jsonPath("$.data[0].categoryCompletedCount").value(0))
+                .andExpect(jsonPath("$.data[1].activeOrderCount").value(2))
+                .andExpect(jsonPath("$.data[1].categoryCompletedCount").value(2));
+
+        assign(11, 7, 0, 9).andExpect(status().isOk());
+        recommendations(2)
+                .andExpect(jsonPath("$.data[0].id").value(10))
+                .andExpect(jsonPath("$.data[1].activeOrderCount").value(2));
+        recommendations(7)
+                .andExpect(jsonPath("$.data[0].id").value(9))
+                .andExpect(jsonPath("$.data[1].id").value(10));
+    }
+
+    private ResultActions recommendations(long categoryId) throws Exception {
+        return mockMvc.perform(as(get("/api/users/technicians")
+                        .param("categoryId", String.valueOf(categoryId)), 7, Role.DISPATCHER))
+                .andExpect(status().isOk());
     }
 
     @Test
