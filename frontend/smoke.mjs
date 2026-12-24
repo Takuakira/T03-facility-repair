@@ -103,6 +103,10 @@ async function flow(rework) {
   const id = await report(title);
   await login("dispatcher1");
   await open(id);
+  const select = $("[name=technicianId]");
+  assert.equal(select.value, "", "需由派工员手动选择");
+  assert.match($(".action-body .alert-info").textContent, /推荐/);
+  assert.match(select.options[1].text, /当前 \d+ 单 · 同类已关 \d+ 单/);
   await action("assign", { technicianId: "9" }, "ASSIGNED", 1);
   await login("technician1");
   await open(id);
@@ -136,6 +140,7 @@ async function flow(rework) {
   assert(denied?.startsWith("/api/work-orders/" + id));
   await assert.rejects(api("work-orders/" + id), (e) => e.status === 404);
   await assert.rejects(api("users/technicians"), (e) => e.status === 403);
+  await assert.rejects(api("users/technicians?categoryId=1"), (e) => e.status === 403);
   location.hash = "#/statistics";
   await wait(() => text().includes("403"));
   console.log("404 + 403", id);

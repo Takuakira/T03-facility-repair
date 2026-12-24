@@ -155,6 +155,35 @@ function actions(order, user) {
   return {};
 }
 
+function technicianLabel(t) {
+  const name = `${t.displayName} (${t.username})`;
+  if (t.activeOrderCount == null) return name;
+  return `${name} · 当前 ${t.activeOrderCount} 单 · 同类已关 ${t.categoryCompletedCount} 单`;
+}
+
+function dispatchHint(technicians, categoryName) {
+  const first = technicians?.[0];
+  if (first?.activeOrderCount == null) return "";
+  const tied = technicians.filter(
+    (t) => t.activeOrderCount === first.activeOrderCount && t.categoryCompletedCount === first.categoryCompletedCount
+  ).length;
+  let title = `推荐 ${first.displayName}`;
+  let reason = "当前任务最少";
+  if (technicians.length === 1) {
+    title = first.displayName;
+    reason = "只有一位可用维修员";
+  } else if (tied > 1) {
+    title = `前 ${tied} 位并列推荐`;
+    reason = "两项数据相同，按维修员编号排列";
+  } else if (first.activeOrderCount === technicians[1].activeOrderCount) {
+    reason = "当前任务数相同，同类已关单数更多";
+  }
+  return `<div class="alert alert-info"><div>
+    <strong>${esc(title)}</strong> · 当前 ${esc(first.activeOrderCount)} 单 · ${esc(categoryName)}已关 ${esc(first.categoryCompletedCount)} 单
+    <div class="muted">${reason}。请手动选择维修员。</div>
+  </div></div>`;
+}
+
 function actionForm(action, label, technicians) {
   const assign = action === "assign";
   const reject = action === "reject";
@@ -165,7 +194,7 @@ function actionForm(action, label, technicians) {
             "维修员",
             `<select class="select" name="technicianId" required>
       <option value="">${technicians.length ? "请选择维修员" : "暂无可用维修员"}</option>
-      ${options(technicians, (t) => t.displayName + " (" + t.username + ")")}</select>`
+      ${options(technicians, technicianLabel)}</select>`
           )
         : ""
     }
@@ -229,7 +258,9 @@ export async function detail(root, user, id, previous, reload) {
   if (!root.isConnected) return;
   const rejects = logs.filter((log) => log.toStatus === "REWORK_REQUIRED");
   const allowed = actions(o, user);
-  const technicians = allowed.assign ? await api("users/technicians").catch(() => null) : [];
+  const technicians = allowed.assign
+    ? await api("users/technicians?" + query({ categoryId: o.categoryId })).catch(() => null)
+    : [];
   if (!root.isConnected) return;
   const rework = o.status === "REWORK_REQUIRED";
   const draftKey = draftPrefix + user.id + "." + id;
@@ -257,6 +288,7 @@ export async function detail(root, user, id, previous, reload) {
     }
     <section class="card action-panel ${rework ? "rework-action" : allowed.accept ? "accept-action" : Object.keys(allowed).length ? "active-action" : "readonly-action"}">
       <div class="action-body stack">
+        ${dispatchHint(technicians, o.categoryName)}
         ${rework ? `<div class="alert alert-danger pre">退回原因 · ${esc(rejects.at(-1)?.note)}</div>` : ""}
         ${allowed.accept ? `<strong class="pre">本轮维修结果 · ${esc(records.at(-1)?.summary)}</strong>` : ""}
         <div class="actions">${
